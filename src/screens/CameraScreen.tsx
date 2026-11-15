@@ -34,7 +34,6 @@ import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCornerPoc } from './useCornerPoc'
 import { API_BASE_URL } from '../api/client'
-import { Filesystem } from '@capacitor/filesystem'
 import type { CameraScreenProps } from '../types/app.types'
 import { registerPlugin, Capacitor } from '@capacitor/core'
 const YuvCamera = registerPlugin('YuvCamera')
@@ -350,69 +349,50 @@ const CameraScreen = ({
         })
       }
       console.log(`[STEP3] verify timeout: ${verifyTimeoutMs}ms`)
-      const fileData = await awaitVerify(Filesystem.readFile({ path: photoResult.path }))
-      const base64Str = typeof fileData.data === 'string' ? fileData.data : ''
-      const binaryStr = atob(base64Str)
-      const bytes = new Uint8Array(binaryStr.length)
-      for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i)
-
-      const hashBuf = await awaitVerify(crypto.subtle.digest('SHA-256', bytes))
-      const clientSha256 = Array.from(new Uint8Array(hashBuf))
-        .map(b => b.toString(16).padStart(2, '0')).join('')
-      console.log('[STEP3] clientSha256 :', clientSha256)
-      console.log('[STEP3] clientSize   :', photoResult.size)
-
-      await awaitVerify((YuvCamera as any).recordCaptureTrace({
-        stage: 'UPLOAD_READY', captureId: photoResult.captureId,
-        savedSha256: photoResult.savedSha256, readSha256: clientSha256,
-      }))
-      // A changed file is a capture/transport error, never an authenticity verdict.
-      if (photoResult.savedSha256 !== clientSha256 || bytes.length !== photoResult.size) {
-        throw new Error('CAPTURE_BYTES_CHANGED_BEFORE_UPLOAD')
+      // Native transport only: same original JPEG, metadata and Neo verdict contract.
+      const clientSha256 = photoResult.savedSha256
+      const uploadMetadata = {
+        preview_w: String(nativePreviewSize.w), preview_h: String(nativePreviewSize.h),
+        guide_x: String(guideBox.x), guide_y: String(guideBox.y),
+        guide_w: String(guideBox.w), guide_h: String(guideBox.h),
+        image_w: String(photoResult.width), image_h: String(photoResult.height),
+        exif_rotation: String(photoResult.exifRotation ?? 0),
+        tilt_deg: tiltDeg !== null ? String(tiltDeg) : '', preview_scale_type: 'FILL_CENTER',
       }
-      const blob = new Blob([bytes], { type: photoResult.mimeType })
-      const formData = new FormData()
-      formData.append('image', blob, 'geo_capture.jpg')
-      formData.append('client_sha256', clientSha256)
-      formData.append('client_file_size', String(photoResult.size))
-      // SC-4 수정: preview_w/h는 cameraViewSize(하단버튼만큼 잘린 영역) 대신
-      // nativePreviewSize(네이티브 PreviewView 실측 전체크기)를 전송
-      formData.append('preview_w',          String(nativePreviewSize.w))
-      formData.append('preview_h',          String(nativePreviewSize.h))
-      formData.append('guide_x',            String(guideBox.x))
-      formData.append('guide_y',            String(guideBox.y))
-      formData.append('guide_w',            String(guideBox.w))
-      formData.append('guide_h',            String(guideBox.h))
-      formData.append('image_w',            String(photoResult.width))
-      formData.append('image_h',            String(photoResult.height))
-      formData.append('exif_rotation',      String(photoResult.exifRotation ?? 0))
-        formData.append('tilt_deg',           tiltDeg !== null ? String(tiltDeg) : '') // NS-LEGITTAG-AUTOCAPTURE-STEP-A2: 진단용 metadata, 좌표보정 아님
-      formData.append('preview_scale_type', 'FILL_CENTER')
-      // 실물 촬영은 DINA/QR/등록 세션을 전송하거나 소비하지 않는다.
-      console.log('[STEP4A] 메타데이터 전달:', JSON.stringify({
-        preview: { w: nativePreviewSize.w, h: nativePreviewSize.h },
-        guide:   { x: guideBox.x, y: guideBox.y, w: guideBox.w, h: guideBox.h },
-        image:   { w: photoResult.width, h: photoResult.height },
-        exifRotation: photoResult.exifRotation ?? 0,
-        scaleType: 'FILL_CENTER',
-      }))
-
-      console.log('[STEP3] multipart 전송 시작')
+      console.log('[STEP4A] 메타데이터 전달:', JSON.stringify(uploadMetadata))
+      verifyAbortController.signal.addEventListener('abort', () => {
+        void (YuvCamera as any).cancelPhotoUpload({ captureId: photoResult.captureId }).catch(() => {})
+      }, { once: true })
       if (!isDisplayCurrent(displayRequest)) return
       failureKind = 'NETWORK'
-      const uploadRes = await awaitVerify(fetch(`${NEO_API_BASE}/geocode-block/detect`, {
-        method: 'POST',
-        body: formData,
-        signal: verifyAbortController.signal,
-      }))
-
+      let nativeResponse: any
+      try {
+        nativeResponse = await awaitVerify((YuvCamera as any).uploadPhotoFile({
+          endpoint: `${NEO_API_BASE}/geocode-block/detect`,
+          path: photoResult.path, captureId: photoResult.captureId,
+          savedSha256: photoResult.savedSha256, size: photoResult.size, metadata: uploadMetadata,
+        }))
+      } catch (error) {
+        const code = (error as { code?: string } | null)?.code
+        if (code === 'INTEGRITY' || code === 'CAPTURE') failureKind = code
+        throw error
+      }
       if (!isDisplayCurrent(displayRequest)) return
-      if (!uploadRes.ok) {
-        publishDisplay(displayRequest, displayError('HTTP', uploadRes.status))
+      if (nativeResponse?.readSha256 !== clientSha256 || nativeResponse?.sentSha256 !== clientSha256) {
+        failureKind = 'INTEGRITY'
+        throw new Error('NATIVE_UPLOAD_BYTES_MISMATCH')
+      }
+      if (!Number.isInteger(nativeResponse?.httpStatus) || nativeResponse.httpStatus < 100 || nativeResponse.httpStatus > 599) {
+        failureKind = 'HTTP'
+        throw new Error('NATIVE_UPLOAD_HTTP_STATUS_INVALID')
+      }
+      if (nativeResponse.httpStatus < 200 || nativeResponse.httpStatus >= 300) {
+        publishDisplay(displayRequest, displayError('HTTP', nativeResponse.httpStatus))
         return
       }
       failureKind = 'JSON'
-      const uploadResult = await awaitVerify(uploadRes.json())
+      const uploadResult = await awaitVerify(Promise.resolve().then(() => JSON.parse(nativeResponse.responseText)))
+      console.log('[NATIVE_UPLOAD_TIMING]', JSON.stringify(nativeResponse.timing))
       // Link to R2 request before any UI cancellation gate; tracing cannot replace a server verdict.
       try {
         await awaitVerify((YuvCamera as any).recordCaptureTrace({

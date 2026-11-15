@@ -13,7 +13,8 @@
     "deploy": "gh-pages -d dist",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "display:check": "node scripts/display-authority-check.cjs"
+    "display:check": "node scripts/display-authority-check.cjs",
+    "postinstall": "node scripts/android-http-namespace.cjs"
   },
   "dependencies": {
     "@capacitor-community/http": "^1.4.1",

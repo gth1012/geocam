@@ -168,6 +168,94 @@ public class YuvCameraPlugin extends Plugin {
         call.resolve();
     }
 
+    // Original-JPEG transport POC. Camera/AF/guide/reader authority is unchanged.
+    private final Object nativeUploadLock = new Object();
+    private final ExecutorService nativeUploadExecutor = Executors.newSingleThreadExecutor();
+    private NativeCaptureUpload.Call activeNativeUpload;
+    private String activeNativeCaptureId = "";
+
+    @PluginMethod
+    public void cancelPhotoUpload(PluginCall call) {
+        NativeCaptureUpload.Call task = null;
+        synchronized (nativeUploadLock) {
+            if (activeNativeCaptureId.equals(call.getString("captureId", ""))) task = activeNativeUpload;
+        }
+        if (task != null) task.cancel();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void uploadPhotoFile(PluginCall call) {
+        final String path = call.getString("path", "");
+        final String captureId = call.getString("captureId", "");
+        final String expectedHash = call.getString("savedSha256", "");
+        final long expectedSize = call.getData().optLong("size", -1L);
+        if (!NativeCaptureUpload.ENDPOINT.equals(call.getString("endpoint", ""))) {
+            call.reject("UPLOAD_ENDPOINT_MISMATCH", "CAPTURE"); return;
+        }
+        final org.json.JSONObject metadata = call.getData().optJSONObject("metadata");
+        if (metadata == null) { call.reject("UPLOAD_METADATA_MISSING", "CAPTURE"); return; }
+        final java.util.LinkedHashMap<String,String> fields = new java.util.LinkedHashMap<>();
+        for (String key : new String[]{"preview_w","preview_h","guide_x","guide_y","guide_w","guide_h",
+                "image_w","image_h","exif_rotation","tilt_deg","preview_scale_type"})
+            fields.put(key, metadata.optString(key, ""));
+        final NativeCaptureUpload.Call task = new NativeCaptureUpload.Call();
+        synchronized (nativeUploadLock) {
+            if (activeNativeUpload != null || nativeUploadExecutor.isShutdown()) {
+                call.reject("NATIVE_UPLOAD_BUSY_OR_CLOSED", "NETWORK"); return;
+            }
+            activeNativeUpload = task; activeNativeCaptureId = captureId;
+        }
+        try {
+            nativeUploadExecutor.execute(() -> {
+                try {
+                    File file = NativeCaptureUpload.validate(getContext().getCacheDir(), path, captureId);
+                    NativeCaptureUpload.Result r = NativeCaptureUpload.upload(file, expectedHash, expectedSize, fields, task,
+                        (readHash, hashMs) -> {
+                            JSObject trace = new JSObject();
+                            trace.put("stage", "UPLOAD_READY"); trace.put("captureId", captureId);
+                            trace.put("savedSha256", expectedHash); trace.put("readSha256", readHash);
+                            trace.put("hashesMatch", expectedHash.equals(readHash)); trace.put("hashElapsedMs", hashMs);
+                            trace.put("transport", NativeCaptureUpload.VERSION);
+                            Log.i(TAG, "[CAPTURE_BYTES] " + trace.toString());
+                            if (captureDiagnostics != null) captureDiagnostics.trace(trace);
+                        });
+                    JSObject timing = new JSObject();
+                    timing.put("version", NativeCaptureUpload.VERSION); timing.put("captureId", captureId);
+                    timing.put("connectMs", r.connectMs); timing.put("clientBodyWrittenMs", r.bodyWrittenMs);
+                    timing.put("responseHeadersMs", r.responseHeadersMs); timing.put("totalMs", r.totalMs);
+                    timing.put("httpStatus", r.httpStatus); timing.put("bytes", r.imageBytes);
+                    timing.put("savedSha256", expectedHash); timing.put("sentSha256", r.sentHash);
+                    try { String id = new org.json.JSONObject(r.responseText).optString("request_id", "");
+                        if (id.matches("[0-9a-fA-F-]{36}")) timing.put("requestId", id);
+                    } catch (Exception ignored) { /* JSON validity remains a display-layer check. */ }
+                    Log.i(TAG, "[NATIVE_UPLOAD] " + timing.toString());
+                    if (captureDiagnostics != null) captureDiagnostics.trace(timing);
+                    JSObject result = new JSObject();
+                    result.put("httpStatus", r.httpStatus); result.put("responseText", r.responseText);
+                    result.put("readSha256", r.readHash); result.put("sentSha256", r.sentHash);
+                    result.put("timing", timing);
+                    call.resolve(result);
+                } catch (NativeCaptureUpload.Failure e) {
+                    Log.w(TAG, "[NATIVE_UPLOAD_ERROR] capture=" + captureId + " code=" + e.code + " reason=" + e.getMessage());
+                    call.reject(e.getMessage(), e.code);
+                } catch (Exception e) {
+                    Log.w(TAG, "[NATIVE_UPLOAD_ERROR] capture=" + captureId + " type=" + e.getClass().getSimpleName());
+                    call.reject("NATIVE_UPLOAD_FAILED", "NETWORK");
+                } finally {
+                    synchronized (nativeUploadLock) {
+                        if (activeNativeUpload == task) { activeNativeUpload = null; activeNativeCaptureId = ""; }
+                    }
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            synchronized (nativeUploadLock) {
+                if (activeNativeUpload == task) { activeNativeUpload = null; activeNativeCaptureId = ""; }
+            }
+            call.reject("NATIVE_UPLOAD_CLOSED", "NETWORK");
+        }
+    }
+
     private CaptureDiagnostics captureDiagnostics;
     private ExecutorService cameraExecutor;
     private CornerPocTracker cornerPocTracker;
@@ -1035,6 +1123,10 @@ public class YuvCameraPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        NativeCaptureUpload.Call upload;
+        synchronized (nativeUploadLock) { upload = activeNativeUpload; }
+        if (upload != null) upload.cancel();
+        nativeUploadExecutor.shutdownNow();
         if (cornerPocTracker != null) cornerPocTracker.close();
         if (cameraExecutor != null) cameraExecutor.shutdown();
         if (captureDiagnostics != null) captureDiagnostics.close();
