@@ -136,13 +136,13 @@
     "contact": "문의하기",
     "loading": "로딩 중...",
     "checking": "확인 중...",
-    "disclaimer": "LegitTag은 공식 발급 기록을 기반으로 검증 정보를 제공합니다."
+    "disclaimer": "베리캠은 공식 발급 기록을 기반으로 검증 정보를 제공합니다."
   },
   "login": {
     "title": "로그인",
     "signupTitle": "회원가입",
-    "subtitle": "LegitTag 계정에 로그인하세요",
-    "signupSubtitle": "LegitTag 계정을 만들어보세요",
+    "subtitle": "베리캠 계정에 로그인하세요",
+    "signupSubtitle": "베리캠 계정을 만들어보세요",
     "nicknamePlaceholder": "닉네임 (선택)",
     "emailPlaceholder": "이메일",
     "passwordPlaceholder": "비밀번호 (최소 6자)",

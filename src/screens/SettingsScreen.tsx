@@ -90,7 +90,7 @@ const SettingsScreen = ({ safeGoHome, BackArrow, i18n, onLogout, navigateToScree
         borderRadius: '14px',
         border: '1px solid rgba(255,255,255,0.04)',
       }}>
-        <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', fontWeight: '300', margin: '0 0 4px' }}>LegitTag V2.1</p>
+        <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', fontWeight: '300', margin: '0 0 4px' }}>VERI CAM V2.1</p>
         <p style={{ color: 'rgba(255,255,255,0.25)', fontSize: '11px', fontWeight: '300', margin: 0 }}>Powered by Artion</p>
       </div>
     </div>

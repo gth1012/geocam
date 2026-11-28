@@ -10,6 +10,7 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CollectionScreenProps } from '../types/app.types'
+import { usePopportsLink } from '../hooks/usePopportsLink'
 
 const NEO_API_BASE = 'https://neo-api.artionchain.com/api/geocam'
 const R2_BASE_URL = 'https://cdn.artionchain.com'
@@ -39,18 +40,14 @@ interface OwnershipResponse {
 
 const CollectionScreen = ({ safeGoHome, BackArrow, authToken, navigateToScreen, setDinaId }: CollectionScreenProps) => {
   const { t } = useTranslation()
+  const popports = usePopportsLink(authToken)
 
   const [items, setItems] = useState<OwnershipItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedItem, setSelectedItem] = useState<OwnershipItem | null>(null)
   const [showMore, setShowMore] = useState(false)
-  const [showSellModal, setShowSellModal] = useState(false)
-  const [price, setPrice] = useState('')
-  const [description, setDescription] = useState('')
-  const [selling, setSelling] = useState(false)
-  const [sellError, setSellError] = useState<string | null>(null)
-  const [sellSuccess, setSellSuccess] = useState(false)
+
 
   useEffect(() => {
     const fetchCollection = async () => {
@@ -114,45 +111,6 @@ const CollectionScreen = ({ safeGoHome, BackArrow, authToken, navigateToScreen, 
     navigateToScreen('camera')
   }
 
-  const handleSell = async () => {
-    if (!price || isNaN(Number(price)) || Number(price) <= 0) {
-      setSellError(t('collection.errorInvalidPrice'))
-      return
-    }
-    if (!authToken) {
-      setSellError(t('collection.errorLoginRequired'))
-      return
-    }
-    setSelling(true)
-    setSellError(null)
-    try {
-      const res = await fetch(`${NEO_API_BASE.replace('/geocam', '')}/market/listings`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
-          ownership_id: selectedItem?.asset_id,
-          asset_id: selectedItem?.asset_id,
-          price: Number(price),
-          currency: 'KRW',
-          description: description || undefined,
-        }),
-      })
-      const data = await res.json()
-      if (!data.success) {
-        setSellError(data.error?.message || t('collection.errorListFailed'))
-        return
-      }
-      setSellSuccess(true)
-    } catch (e) {
-      setSellError(t('collection.errorNetwork'))
-    } finally {
-      setSelling(false)
-    }
-  }
-
   const labelStyle = { color: '#a78bfa', fontSize: '12px' }
   const valueStyle = { color: 'rgba(255,255,255,0.85)', fontSize: '14px' }
 
@@ -175,64 +133,6 @@ const CollectionScreen = ({ safeGoHome, BackArrow, authToken, navigateToScreen, 
           <circle cx="9" cy="10" r="2.5" stroke="rgba(255,255,255,0.2)" strokeWidth="1.5" />
           <path d="M3 17l5-4 4 3 3-2 6 3" stroke="rgba(255,255,255,0.2)" strokeWidth="1.5" strokeLinejoin="round" />
         </svg>
-      </div>
-    )
-  }
-
-  if (showSellModal && selectedItem) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: '#0a0a0c', padding: '20px', paddingTop: 'max(48px, env(safe-area-inset-top))', paddingBottom: 'max(40px, env(safe-area-inset-bottom))', boxSizing: 'border-box' }}>
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '28px' }}>
-          <button onClick={() => { setShowSellModal(false); setSellError(null); setPrice(''); setDescription(''); setSellSuccess(false) }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', marginRight: '12px' }}>
-            <BackArrow />
-          </button>
-          <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: '16px', fontWeight: '500' }}>{t('collection.sellModalTitle')}</span>
-        </div>
-        {sellSuccess ? (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'rgba(74,222,128,0.1)', border: '2px solid rgba(74,222,128,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px' }}>
-              <svg width="36" height="36" viewBox="0 0 48 48" fill="none">
-                <path d="M15 24l6 6 12-12" stroke="#4ade80" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-            <p style={{ color: '#4ade80', fontSize: '18px', fontWeight: '500', marginBottom: '8px' }}>{t('collection.sellSuccessTitle')}</p>
-            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '13px', marginBottom: '32px' }}>{t('collection.sellSuccessDesc').replace('{price}', Number(price).toLocaleString())}</p>
-            <button onClick={() => { setShowSellModal(false); setSellSuccess(false); setPrice(''); setDescription('') }} style={{ width: '100%', padding: '14px', borderRadius: '12px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: 'white', fontSize: '15px', cursor: 'pointer' }}>
-              {t('collection.sellBackButton')}
-            </button>
-          </div>
-        ) : (
-          <>
-            <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '16px', marginBottom: '24px' }}>
-              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '11px', marginBottom: '4px' }}>{getAgencyName(selectedItem)}</p>
-              <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: '15px', fontWeight: '500', marginBottom: '4px' }}>{getSeriesName(selectedItem)}</p>
-              <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '13px' }}>{getArtistName(selectedItem)}</p>
-            </div>
-            <div style={{ marginBottom: '16px' }}>
-              <p style={{ color: '#a78bfa', fontSize: '12px', marginBottom: '8px' }}>{t('collection.sellPrice')}</p>
-              <div style={{ position: 'relative' }}>
-                <input type="number" placeholder="0" value={price} onChange={e => setPrice(e.target.value)} style={{ width: '100%', padding: '14px', paddingRight: '40px', borderRadius: '12px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'white', fontSize: '16px', outline: 'none', boxSizing: 'border-box' }} />
-                <span style={{ position: 'absolute', right: '14px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.3)', fontSize: '13px' }}>KRW</span>
-              </div>
-              {price && !isNaN(Number(price)) && (
-                <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '12px', marginTop: '6px' }}>{Number(price).toLocaleString()} KRW</p>
-              )}
-            </div>
-            <div style={{ marginBottom: '24px' }}>
-              <p style={{ color: '#a78bfa', fontSize: '12px', marginBottom: '8px' }}>{t('collection.sellDescription')}</p>
-              <textarea placeholder={t('collection.sellDescriptionPlaceholder')} value={description} onChange={e => setDescription(e.target.value)} rows={3} style={{ width: '100%', padding: '14px', borderRadius: '12px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'white', fontSize: '14px', outline: 'none', resize: 'none', boxSizing: 'border-box', fontFamily: 'inherit' }} />
-            </div>
-            {sellError && <p style={{ color: '#f87171', fontSize: '13px', marginBottom: '16px', textAlign: 'center' }}>{sellError}</p>}
-            <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <button onClick={handleSell} disabled={selling} style={{ width: '100%', padding: '14px', borderRadius: '12px', background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.25)', color: '#fbbf24', fontSize: '15px', fontWeight: '500', cursor: 'pointer', opacity: selling ? 0.5 : 1 }}>
-                {selling ? t('collection.sellSubmitting') : t('collection.sellSubmit')}
-              </button>
-              <button onClick={() => { setShowSellModal(false); setSellError(null); setPrice(''); setDescription('') }} style={{ width: '100%', padding: '14px', borderRadius: '12px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: 'white', fontSize: '15px', cursor: 'pointer' }}>
-                {t('collection.sellCancel')}
-              </button>
-            </div>
-          </>
-        )}
       </div>
     )
   }
@@ -300,6 +200,8 @@ const CollectionScreen = ({ safeGoHome, BackArrow, authToken, navigateToScreen, 
             </div>
           </div>
         )}
+        {popports.error && <p role="alert" style={{ color: '#f87171', fontSize: '14px' }}>{popports.error}</p>}
+        {popports.busy && <button onClick={popports.cancel} style={{ color: '#a78bfa', padding: '12px' }}>연결 취소</button>}
         <div style={{ marginTop: 'auto', paddingBottom: 'max(60px, env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {selectedItem.dina_id && (
             <button onClick={() => handlePhysicalVerify(selectedItem)} style={{ width: '100%', padding: '14px', borderRadius: '12px', fontSize: '15px', background: 'rgba(167,139,250,0.12)', border: '1px solid rgba(167,139,250,0.3)', color: '#a78bfa', cursor: 'pointer', fontWeight: '500' }}>
@@ -307,8 +209,8 @@ const CollectionScreen = ({ safeGoHome, BackArrow, authToken, navigateToScreen, 
             </button>
           )}
           {selectedItem.ownership_status === 'CLAIMED' && (
-            <button onClick={() => { if (!authToken) { navigateToScreen('login') } else { setShowSellModal(true) } }} style={{ width: '100%', padding: '14px', borderRadius: '12px', fontSize: '15px', background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.25)', color: '#fbbf24', cursor: 'pointer', fontWeight: '500' }}>
-              {t('collection.sellButton')}
+            <button disabled={popports.busy} onClick={() => { void popports.start(selectedItem.asset_id || selectedItem.dina_id || '') }} style={{ width: '100%', padding: '14px', borderRadius: '12px', fontSize: '15px', background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.25)', color: '#fbbf24', cursor: 'pointer', fontWeight: '500' }}>
+              {popports.busy ? '베리포카 연결 중…' : '판매하기'}
             </button>
           )}
           <button onClick={safeGoHome} style={{ width: '100%', padding: '14px', borderRadius: '12px', fontSize: '15px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: 'white', cursor: 'pointer' }}>

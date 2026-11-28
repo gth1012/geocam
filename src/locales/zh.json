@@ -115,7 +115,7 @@
     "contact": "联系我们",
     "loading": "加载中...",
     "checking": "确认中...",
-    "disclaimer": "LegitTag基于官方发行记录提供验证信息。"
+    "disclaimer": "VERI CAM基于官方发行记录提供验证信息。"
   },
   "collection": {
     "title": "내 컬렉션",
@@ -156,8 +156,8 @@
   "login": {
     "title": "로그인",
     "signupTitle": "회원가입",
-    "subtitle": "LegitTag 계정으로 로그인하세요",
-    "signupSubtitle": "LegitTag 계정을 만드세요",
+    "subtitle": "베리캠 계정으로 로그인하세요",
+    "signupSubtitle": "베리캠 계정을 만드세요",
     "nicknamePlaceholder": "닉네임 (선택)",
     "emailPlaceholder": "이메일",
     "passwordPlaceholder": "비밀번호 (6자 이상)",

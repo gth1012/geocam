@@ -26,7 +26,7 @@ const HomeScreen = ({ safeGoHome, safeGoCamera, safeGoScan, openGalleryPicker, B
     }}>
       <button onClick={() => setScreen('settings')} style={{ position: 'absolute', top: '20px', right: '20px', background: 'none', border: 'none', color: 'rgba(255,255,255,0.5)', fontSize: '22px', cursor: 'pointer', padding: '8px' }}>⚙</button>
       <div style={{ textAlign: 'center', paddingTop: '48px' }}>
-        <h1 style={{ fontSize: '2.25rem', fontWeight: '200', letterSpacing: '0.15em', marginBottom: '0', color: 'rgba(255,255,255,0.9)' }}>Legit Tag</h1>
+        <h1 style={{ fontSize: '2.25rem', fontWeight: '200', letterSpacing: '0.15em', marginBottom: '0', color: 'rgba(255,255,255,0.9)' }}>VERI CAM</h1>
       </div>
       <div style={{ width: '260px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <button onClick={() => setScreen('digitalVerify')} style={{ width: '100%', padding: '16px', borderRadius: '16px', background: 'rgba(167,139,250,0.12)', border: '1px solid rgba(167,139,250,0.35)', color: '#a78bfa', fontWeight: '400', letterSpacing: '0.1em', cursor: 'pointer', fontSize: '15px' }}>

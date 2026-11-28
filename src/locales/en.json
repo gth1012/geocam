@@ -120,13 +120,13 @@
     "contact": "Contact Support",
     "loading": "Loading...",
     "checking": "Checking...",
-    "disclaimer": "LegitTag provides information based on official issuance records."
+    "disclaimer": "VERI CAM provides information based on official issuance records."
   },
   "login": {
     "title": "Sign In",
     "signupTitle": "Sign Up",
-    "subtitle": "Sign in to your LegitTag account",
-    "signupSubtitle": "Create your LegitTag account",
+    "subtitle": "Sign in to your VERI CAM account",
+    "signupSubtitle": "Create your VERI CAM account",
     "nicknamePlaceholder": "Nickname (optional)",
     "emailPlaceholder": "Email",
     "passwordPlaceholder": "Password (min 6 chars)",

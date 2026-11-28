@@ -381,12 +381,12 @@ function App() {
               {welcomeNickname}님, 환영합니다
             </h2>
             <p style={{ color: 'rgba(255,255,255,0.35)', fontSize: '13px', fontWeight: '300', marginBottom: '28px' }}>
-              LegitTag에 오신 것을 환영합니다.
+              베리캠에 오신 것을 환영합니다.
             </p>
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', borderBottom: '1px solid rgba(255,255,255,0.06)', padding: '20px 0', marginBottom: '24px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
                 <span style={{ color: 'rgba(167,139,250,0.8)', fontSize: '13px', marginTop: '1px' }}>✓</span>
-                <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '13px', fontWeight: '300' }}>회원가입이 완료되었습니다. 레그캠을 시작하세요.</p>
+                <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '13px', fontWeight: '300' }}>회원가입이 완료되었습니다. 베리캠을 시작하세요.</p>
               </div>
             </div>
             <div style={{ display: 'flex', gap: '10px' }}>

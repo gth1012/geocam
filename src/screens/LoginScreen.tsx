@@ -200,7 +200,7 @@ const LoginScreen = ({ mode, navigateToScreen, onLoginSuccess }: LoginScreenProp
             fontSize: '13px', fontWeight: '300',
             letterSpacing: '0.3em', color: 'rgba(167,139,250,0.7)',
             margin: '0 0 2px 0', textTransform: 'uppercase',
-          }}>Legit Tag</p>
+          }}>VERI CAM</p>
           <p style={{
             fontSize: '9px', fontWeight: '300',
             letterSpacing: '0.12em', color: 'rgba(124,58,237,0.4)',

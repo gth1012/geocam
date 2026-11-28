@@ -288,7 +288,7 @@ const ScanResultScreen = ({
         </div>
 
         <p style={{ color: 'rgba(255,255,255,0.2)', fontSize: '11px', textAlign: 'center', marginTop: '4px' }}>
-          LegitTag은 공식 발행 기록을 기반으로 검증 정보를 제공합니다.
+          베리캠은 공식 발행 기록을 기반으로 검증 정보를 제공합니다.
         </p>
 
       </div>

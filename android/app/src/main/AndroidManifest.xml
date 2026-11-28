@@ -44,6 +44,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:host="kakaolink" android:scheme="@string/kakao_scheme" />
             </intent-filter>
+        
+            <!-- POPPORTS automatic sign-in: exact route, separate from existing QR/Kakao links -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.arteon.geocam" android:host="popports-link" android:path="/authorize" />
+            </intent-filter>
         </activity>
         <provider
             android:name="androidx.core.content.FileProvider"

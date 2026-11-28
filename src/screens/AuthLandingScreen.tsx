@@ -68,7 +68,7 @@ const AuthLandingScreen = ({ navigateToScreen }: AuthLandingScreenProps) => {
           margin: '0 0 4px 0',
           textTransform: 'uppercase',
         }}>
-          Legit Tag
+          VERI CAM
         </p>
         <p style={{
           fontSize: '9px',
