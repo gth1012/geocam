@@ -7,7 +7,7 @@
 // NS-ASSET-DISPLAY-001 (2026-07-05): display_image_key, series_name, artist_name, agency_name, status_label 반영
 // NS-IDENTITY-001 (2026-07-10): Device.getId()/userId 제거  JWT authToken 기반 /ownership/me 교체 (LC-WEB-001 해결)
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CollectionScreenProps } from '../types/app.types'
 import { usePopportsLink } from '../hooks/usePopportsLink'
@@ -36,6 +36,7 @@ interface OwnershipResponse {
   owner_id?: string
   count: number
   items: OwnershipItem[]
+  next_cursor?: string | null
 }
 
 const CollectionScreen = ({ safeGoHome, BackArrow, authToken, navigateToScreen, setDinaId }: CollectionScreenProps) => {
@@ -49,38 +50,77 @@ const CollectionScreen = ({ safeGoHome, BackArrow, authToken, navigateToScreen, 
   const [showMore, setShowMore] = useState(false)
 
 
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [pageError, setPageError] = useState(false)
+  const pageRequest = useRef<AbortController | null>(null)
+
+  async function fetchCollectionPage(token: string, signal: AbortSignal, cursor?: string): Promise<OwnershipResponse> {
+    const params = new URLSearchParams({ page: '1' })
+    if (cursor) params.set('cursor', cursor)
+    const res = await fetch(`${NEO_API_BASE}/ownership/me?${params}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal,
+    })
+    if (!res.ok) throw new Error('Collection request failed')
+    const data: OwnershipResponse = await res.json()
+    if (!data.success) throw new Error('Collection response failed')
+    return data
+  }
+
   useEffect(() => {
-    const fetchCollection = async () => {
-      setLoading(true)
-      setError(null)
-      // NS-IDENTITY-001: JWT authToken 기반 /ownership/me 호출 (LC-WEB-001 해결)
-      if (!authToken) {
-        setError('로그인이 필요합니다.')
-        setLoading(false)
-        return
-      }
-      try {
-        const res = await fetch(`${NEO_API_BASE}/ownership/me`, {
-          headers: { 'Authorization': `Bearer ${authToken}` },
+    const controller = new AbortController()
+    setItems([])
+    setSelectedItem(null)
+    setNextCursor(null)
+    setPageError(false)
+    setLoadingMore(false)
+    setError(null)
+    setLoading(true)
+    if (!authToken) {
+      setError('로그인이 필요합니다.')
+      setLoading(false)
+    } else {
+      fetchCollectionPage(authToken, controller.signal)
+        .then(data => {
+          if (controller.signal.aborted) return
+          setItems(data.items)
+          setNextCursor(data.next_cursor ?? null)
         })
-        if (!res.ok) {
-          setError('서버 응답 오류가 발생했습니다.')
-          return
-        }
-        const data: OwnershipResponse = await res.json()
-        if (!data.success) {
-          setError('컬렉션 데이터를 불러오지 못했습니다.')
-          return
-        }
-        setItems(data.items || [])
-      } catch (e) {
-        setError('네트워크 오류가 발생했습니다.')
-      } finally {
-        setLoading(false)
+        .catch(() => {
+          if (!controller.signal.aborted) setError('컬렉션 데이터를 불러오지 못했습니다.')
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false)
+        })
+    }
+    return () => {
+      controller.abort()
+      pageRequest.current?.abort()
+      pageRequest.current = null
+    }
+  }, [authToken])
+
+  async function loadMore() {
+    if (!authToken || !nextCursor || pageRequest.current) return
+    const controller = new AbortController()
+    pageRequest.current = controller
+    setLoadingMore(true)
+    setPageError(false)
+    try {
+      const data = await fetchCollectionPage(authToken, controller.signal, nextCursor)
+      if (controller.signal.aborted) return
+      setItems(previous => [...previous, ...data.items])
+      setNextCursor(data.next_cursor ?? null)
+    } catch {
+      if (!controller.signal.aborted) setPageError(true)
+    } finally {
+      if (pageRequest.current === controller) {
+        pageRequest.current = null
+        setLoadingMore(false)
       }
     }
-    fetchCollection()
-  }, [authToken])
+  }
 
   const formatDate = (iso: string) => {
     return new Date(iso).toLocaleDateString('ko-KR', {
@@ -93,7 +133,7 @@ const CollectionScreen = ({ safeGoHome, BackArrow, authToken, navigateToScreen, 
     return `${R2_BASE_URL}/${item.display_image_key}`
   }
 
-  const getSeriesName = (item: OwnershipItem) => item.series_name ?? '-'
+  const getSeriesName = (item: OwnershipItem) => item.series_name ?? (item.display_image_key ? '-' : '카드 정보 준비 중')
   const getArtistName = (item: OwnershipItem) => item.artist_name ?? '-'
   const getAgencyName = (item: OwnershipItem) => item.agency_name ?? '-'
   const getStatusLabel = (item: OwnershipItem) => {
@@ -229,7 +269,7 @@ const CollectionScreen = ({ safeGoHome, BackArrow, authToken, navigateToScreen, 
         </button>
         <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: '16px', fontWeight: '500' }}>{t('collection.title')}</span>
         {!loading && !error && (
-          <span style={{ marginLeft: 'auto', color: '#4ade80', fontSize: '13px', fontFamily: 'monospace' }}>{items.length}</span>
+          <span style={{ marginLeft: 'auto', color: '#4ade80', fontSize: '13px', fontFamily: 'monospace' }}>{items.length}{nextCursor ? '+' : ''}</span>
         )}
       </div>
       {loading && (
@@ -285,6 +325,11 @@ const CollectionScreen = ({ safeGoHome, BackArrow, authToken, navigateToScreen, 
               </svg>
             </button>
           ))}
+          {nextCursor && (
+            <button type="button" disabled={loadingMore} onClick={loadMore}>
+              {loadingMore ? '불러오는 중…' : pageError ? '다시 불러오기' : '더 보기'}
+            </button>
+          )}
         </div>
       )}
     </div>
