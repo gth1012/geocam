@@ -15,8 +15,8 @@ android {
         applicationId "com.arteon.geocam"
         minSdkVersion 24 // S24-only RGB hybrid POC; ONNX Runtime requires API 24
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 3
+        versionName "1.0.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters 'armeabi-v7a', 'arm64-v8a'

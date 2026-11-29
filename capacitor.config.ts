@@ -6,7 +6,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 // CapacitorHttp 플러그인을 명시적으로 직접 호출하도록 전환하여 네이티브 HTTP는 그쪽만 유지.
 const config: CapacitorConfig = {
   appId: 'com.arteon.geocam',
-  appName: 'LegitTag',
+  appName: 'VeriCam',
   webDir: 'dist',
   server: {
     androidScheme: 'https',
